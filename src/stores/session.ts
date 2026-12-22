@@ -14,9 +14,7 @@ function isSessionLoadedFromLocalStorage() {
   return false
 }
 
-export const useSessionStore = defineStore({
-  id: 'session',
-
+export const useSessionStore = defineStore('session', {
   // Store state
   state: () => ({
     session: getSessionFromLocalStorage(),
