@@ -4,38 +4,43 @@ const props = defineProps({
     type: String,
     required: true,
   },
-  agent: {
-    type: Object as () => any,
+  facets: {
+    type: Array as () => any[],
+    default: () => [],
   },
   reply: {
     type: Object,
   },
 })
 
-const { segments } = useRichText(props.text, props.agent)
+const { segments } = useRichText(props.text, props.facets)
 </script>
 
 <template>
   <div class="post-content">
     <template v-for="(segment, index) in segments" :key="index">
-      <NuxtLink 
-        v-if="segment.isMention()" 
+      <NuxtLink
+        v-if="segment.isMention()"
         :to="{ name: 'profile-handle', params: { handle: segment.mention?.did } }"
+        @click.stop
       >
         {{ segment.text }}
       </NuxtLink>
 
-      <NuxtLink 
-        v-else-if="segment.isTag()" 
+      <NuxtLink
+        v-else-if="segment.isTag()"
         :to="`/hashtag/${segment.tag?.tag}`"
+        @click.stop
       >
         {{ segment.text }}
       </NuxtLink>
 
-      <a 
-        v-else-if="segment.isLink()" 
-        :href="segment.link?.uri" 
-        target="_blank" 
+      <a
+        v-else-if="segment.isLink()"
+        :href="segment.link?.uri"
+        target="_blank"
+        rel="noopener noreferrer"
+        @click.stop
       >
         {{ segment.text }}
       </a>

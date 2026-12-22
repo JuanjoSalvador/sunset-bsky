@@ -1,21 +1,8 @@
-import { RichText } from "@atproto/api"
+import { RichText } from '@atproto/api'
 
-export function useRichText(textRef: string | ComputedRef<string>, agent: any) {
-  const segments = ref<any[]>([])
-
-  const parse = async (val: string) => {
-    if (!val) {
-      segments.value = []
-      return
-    }
-    const rt = new RichText({ text: val })
-    await rt.detectFacets(agent)
-    segments.value = Array.from(rt.segments())
-  }
-
-  watch(() => unref(textRef), (newVal) => {
-    parse(newVal)
-  }, { immediate: true })
+export function useRichText(text: string, facets?: any[]) {
+  const rt = new RichText({ text, facets })
+  const segments = Array.from(rt.segments())
 
   return { segments }
 }

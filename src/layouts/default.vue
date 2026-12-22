@@ -1,52 +1,42 @@
 <script setup lang="ts">
 import { useSessionStore } from '@/stores/session'
 
-const isLoggedIn = ref(false)
-const isLoading = ref(true)
 const sessionStore = useSessionStore()
+const { user, loading, fetchSession, logout } = useBlueskyAuth()
 
-onBeforeMount(() => {
-  const storedSession = localStorage.getItem('session')
-  if (storedSession && storedSession !== 'undefined') {
-    try {
-      sessionStore.setSession(JSON.parse(storedSession))
-      isLoggedIn.value = true
-    }
-    catch (e) {
-      console.error('Error parsing stored session:', e)
-    }
+// Comprueba la sesión OAuth en SSR y en cliente
+await useAsyncData('bsky-session', async () => {
+  await fetchSession()
+  if (user.value) {
+    sessionStore.setSession(user.value)
+  } else {
+    sessionStore.clearSession()
   }
-
-  isLoading.value = false
+  return user.value
 })
 
-function onLoginSuccess() {
-  isLoggedIn.value = true
-}
-
-function onLogoutSuccess() {
+async function onLogoutSuccess() {
   sessionStore.clearSession()
-  isLoggedIn.value = false
+  await logout()
 }
 </script>
+
 <template>
-    <section class="section" v-if="isLoggedIn">
-        <div class="columns is-4">
-            <div class="column is-one-quarter">
-                <SidebarTools />
-            </div>
-            <div class="column is-two-quarters">
-                <br/>
-                <slot />
-            </div>
-            <div class="column is-one-quarter">
-                <SidebarMenu @logout-success="onLogoutSuccess" />
-            </div>
-        </div>
-    </section>
-    <div>
-        <Login v-if="!isLoggedIn" @login-success="onLoginSuccess" />
+  <section v-if="user" class="section">
+    <div class="columns is-4">
+      <div class="column is-one-quarter">
+        <SidebarTools />
+      </div>
+      <div class="column is-two-quarters">
+        <slot />
+      </div>
+      <div class="column is-one-quarter">
+        <SidebarMenu @logout-success="onLogoutSuccess" />
+      </div>
     </div>
+  </section>
+
+  <Login v-else-if="!loading" />
 </template>
 
 <style scoped>

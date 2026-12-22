@@ -14,12 +14,33 @@
     "@atproto/did" "^0.5.7"
     zod "^3.23.8"
 
+"@atproto-labs/fetch-node@^0.6.1":
+  version "0.6.1"
+  resolved "https://registry.npmjs.org/@atproto-labs/fetch-node/-/fetch-node-0.6.1.tgz"
+  integrity sha512-FRifRqCeVFEaHJ0ecp7IP3RYozdY9wYuxsF/KWOrmkOqk3IKg6XZnwpgaCZM3ojsKOX/4px/kU2mOZobJmzNdQ==
+  dependencies:
+    "@atproto-labs/fetch" "^0.5.1"
+    "@atproto-labs/pipe" "^0.2.5"
+    ipaddr.js "^2.1.0"
+    undici_v6 "npm:undici@^6.29.1"
+    undici_v7 "npm:undici@^7.30.1"
+    undici_v8 "npm:undici@^8.12.2"
+
 "@atproto-labs/fetch@^0.5.1":
   version "0.5.1"
   resolved "https://registry.npmjs.org/@atproto-labs/fetch/-/fetch-0.5.1.tgz"
   integrity sha512-dmd+KCiF+oKYPgZRLfCYbQlNOMWMZv3t2ShDGKe0k+LJlxHb8yqgdOvE6mANRJ4YjXMMFybsXWwLUrA/7szeNg==
   dependencies:
     "@atproto-labs/pipe" "^0.2.5"
+
+"@atproto-labs/handle-resolver-node@^0.2.22":
+  version "0.2.22"
+  resolved "https://registry.npmjs.org/@atproto-labs/handle-resolver-node/-/handle-resolver-node-0.2.22.tgz"
+  integrity sha512-auHP5QQtrqc5orgb93VHqolrQgzPLrrbZuwbZJ19xTM2YW1b30s4MjaZXy4vfalJpboW7fs3IKGZREo9iKzwhA==
+  dependencies:
+    "@atproto-labs/fetch-node" "^0.6.1"
+    "@atproto-labs/handle-resolver" "^0.4.12"
+    "@atproto/did" "^0.5.7"
 
 "@atproto-labs/handle-resolver@^0.4.12":
   version "0.4.12"
@@ -57,13 +78,19 @@
   resolved "https://registry.npmjs.org/@atproto-labs/simple-store/-/simple-store-0.5.2.tgz"
   integrity sha512-ecARZs4rBFY5OEr2XnsXBEx3IOgd9VGAdjiG0TUWgV6gIBIXbLm8QvMfn345yIZs99DY2q+Jbj0al/Bzuw3yBg==
 
-"@atproto/api@^0.1.3":
-  version "0.1.3"
-  resolved "https://registry.npmjs.org/@atproto/api/-/api-0.1.3.tgz"
-  integrity sha512-jEtE0Afxnkvth7/dZKYx9Gv1IpO2Jlmb8KzgRVPnyYyolI2GI4VTNs7mxxO/44cs8vKu2PN2zW+64XuaIY1JBA==
+"@atproto/api@^0.34.2":
+  version "0.34.2"
+  resolved "https://registry.npmjs.org/@atproto/api/-/api-0.34.2.tgz"
+  integrity sha512-UpMKNqmrWV0g85uKyr3srubkq9YkjgnKy9ThARa25Im3JtoNjD7oQpmXrzOnfVfSRGH+II2lk6bl4ww1PTTWCA==
   dependencies:
-    "@atproto/xrpc" "*"
-    typed-emitter "^2.1.0"
+    "@atproto/common-web" "^0.5.23"
+    "@atproto/lexicon" "^0.7.25"
+    "@atproto/syntax" "^0.8.0"
+    "@atproto/xrpc" "^0.9.1"
+    await-lock "^3.0.0"
+    multiformats "^13.0.0"
+    tlds "^1.234.0"
+    zod "^3.23.8"
 
 "@atproto/common-web@^0.5.23":
   version "0.5.23"
@@ -148,6 +175,21 @@
     "@atproto/oauth-client" "^0.11.1"
     "@atproto/oauth-types" "^0.9.1"
 
+"@atproto/oauth-client-node@^0.6.1":
+  version "0.6.1"
+  resolved "https://registry.npmjs.org/@atproto/oauth-client-node/-/oauth-client-node-0.6.1.tgz"
+  integrity sha512-6fr+yt72mAV8V858jwt/f+2ABnyveD7TWnvGhRHxr6btiHlaEyrm6GA5by41GB8wRl/SUHuLz01C6vkRya0YHA==
+  dependencies:
+    "@atproto-labs/did-resolver" "^0.4.1"
+    "@atproto-labs/handle-resolver-node" "^0.2.22"
+    "@atproto-labs/simple-store" "^0.5.2"
+    "@atproto/did" "^0.5.7"
+    "@atproto/jwk" "^0.9.0"
+    "@atproto/jwk-jose" "^0.3.0"
+    "@atproto/jwk-webcrypto" "^0.4.0"
+    "@atproto/oauth-client" "^0.11.1"
+    "@atproto/oauth-types" "^0.9.1"
+
 "@atproto/oauth-client@^0.11.1":
   version "0.11.1"
   resolved "https://registry.npmjs.org/@atproto/oauth-client/-/oauth-client-0.11.1.tgz"
@@ -197,7 +239,7 @@
     iso-datestring-validator "^2.2.2"
     tslib "^2.8.1"
 
-"@atproto/xrpc@*", "@atproto/xrpc@^0.9.1":
+"@atproto/xrpc@^0.9.1":
   version "0.9.1"
   resolved "https://registry.npmjs.org/@atproto/xrpc/-/xrpc-0.9.1.tgz"
   integrity sha512-450CTirNAcHBuOvIwYCR8dM6TvyoIIhrdpi0XjlJ3fi+Lieyxf8Dsy2vd313cTwsa6uniVnTvepj3WZZF06eog==
@@ -1508,6 +1550,11 @@ autoprefixer@^10.7.1:
     picocolors "^1.1.1"
     postcss-value-parser "^4.2.0"
 
+await-lock@^3.0.0:
+  version "3.0.0"
+  resolved "https://registry.npmjs.org/await-lock/-/await-lock-3.0.0.tgz"
+  integrity sha512-eO6fLiSnrJrMdjWMNK8zbVRXPs2TKJg78iKZd9wDpN3na5tcoV6EoeiOlMgk2QaAQ1gIrK1YuMsJHXWqz89tSA==
+
 b4a@^1.6.4, b4a@^1.8.1, b4a@^1.9.0:
   version "1.9.1"
   resolved "https://registry.npmjs.org/b4a/-/b4a-1.9.1.tgz"
@@ -2335,6 +2382,11 @@ inherits@~2.0.3, inherits@~2.0.4:
   version "2.0.4"
   resolved "https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz"
   integrity sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==
+
+ipaddr.js@^2.1.0:
+  version "2.5.0"
+  resolved "https://registry.npmjs.org/ipaddr.js/-/ipaddr.js-2.5.0.tgz"
+  integrity sha512-aq+t5NAc+cS6rZQQVWC2x98CPqGtKKTMDd4Gaodv0wShnItdKg/51djkGJ1hqH+Oy0ivDftCbSLCQob8zso01w==
 
 iron-webcrypto@^1.2.1:
   version "1.2.1"
@@ -3395,13 +3447,6 @@ run-parallel@^1.1.9:
   dependencies:
     queue-microtask "^1.2.2"
 
-rxjs@*:
-  version "7.8.2"
-  resolved "https://registry.npmjs.org/rxjs/-/rxjs-7.8.2.tgz"
-  integrity sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==
-  dependencies:
-    tslib "^2.1.0"
-
 safe-buffer@~5.1.0, safe-buffer@~5.1.1:
   version "5.1.2"
   resolved "https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.1.2.tgz"
@@ -3685,6 +3730,11 @@ tinyglobby@^0.2.17:
     fdir "^6.5.0"
     picomatch "^4.0.4"
 
+tlds@^1.234.0:
+  version "1.261.0"
+  resolved "https://registry.npmjs.org/tlds/-/tlds-1.261.0.tgz"
+  integrity sha512-QXqwfEl9ddlGBaRFXIvNKK6OhipSiLXuRuLJX5DErz0o0Q0rYxulWLdFryTkV5PkdZct5iMInwYEGe/eR++1AA==
+
 to-regex-range@^5.0.1:
   version "5.0.1"
   resolved "https://registry.npmjs.org/to-regex-range/-/to-regex-range-5.0.1.tgz"
@@ -3702,7 +3752,7 @@ tr46@~0.0.3:
   resolved "https://registry.npmjs.org/tr46/-/tr46-0.0.3.tgz"
   integrity sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw==
 
-tslib@^2.1.0, tslib@^2.8.1:
+tslib@^2.8.1:
   version "2.9.1"
   resolved "https://registry.npmjs.org/tslib/-/tslib-2.9.1.tgz"
   integrity sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==
@@ -3713,13 +3763,6 @@ type-fest@^5.0.0:
   integrity sha512-NoSdpq/WEiAg5sjmBkmV/hfxv6HJH4NqPNrqjtSO5CwRmpsDfaf4begxW34KdJykH/l1yHtwBWQkCRdoXO8mPA==
   dependencies:
     tagged-tag "^1.0.0"
-
-typed-emitter@^2.1.0:
-  version "2.1.0"
-  resolved "https://registry.npmjs.org/typed-emitter/-/typed-emitter-2.1.0.tgz"
-  integrity sha512-g/KzbYKbH5C2vPkaXGu8DJlHrGKHLsM25Zg9WuC9pMGfuvT+X25tZQWo5fK1BjBm8+UrVE9LDCvaY0CQk+fXDA==
-  optionalDependencies:
-    rxjs "*"
 
 uc.micro@^3.0.0:
   version "3.0.0"
@@ -3760,6 +3803,21 @@ unctx@^3.0.1:
   version "3.0.1"
   resolved "https://registry.npmjs.org/unctx/-/unctx-3.0.1.tgz"
   integrity sha512-5RAt2etv7g362RXyd33R82gm9u/kbtQlpoaOs9Bgm4E32GRMJ0xjbZyvdxUTmiuHk3V1IQb1aUNrp5IWY+JaWw==
+
+"undici_v6@npm:undici@^6.29.1":
+  version "6.29.2"
+  resolved "https://registry.npmjs.org/undici/-/undici-6.29.2.tgz"
+  integrity sha512-C+UmjyhIX6k9Mtr3VtxoPU6FmxV44MSEX/y/TSJG67OkAAYdrCUyBf9V9WGGejinKm/x3vj9CYCTmF5NV0cq2w==
+
+"undici_v7@npm:undici@^7.30.1":
+  version "7.30.5"
+  resolved "https://registry.npmjs.org/undici/-/undici-7.30.5.tgz"
+  integrity sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==
+
+"undici_v8@npm:undici@^8.12.2":
+  version "8.14.1"
+  resolved "https://registry.npmjs.org/undici/-/undici-8.14.1.tgz"
+  integrity sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==
 
 undici@^8.14.0:
   version "8.14.1"

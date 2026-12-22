@@ -1,39 +1,69 @@
 <script setup lang="ts">
 const props = defineProps({
-    post: Object,
+  post: Object,
 })
 
-const nuxtApp = useNuxtApp()
-const bskyAgent = nuxtApp.$agent
-const replyTo = ref()
+const replyTo = ref<{ handle: string, displayName: string } | null>(null)
 
-let authorDid = props.post?.record?.reply?.parent?.uri.split('/')[2] || props.post?.reply?.parent?.author?.did;
+const parentAuthor = computed(() => props.post?.reply?.parent?.author)
+const parentDid = computed(
+  () =>
+    parentAuthor.value?.did
+    || props.post?.record?.reply?.parent?.uri?.split('/')[2]
+    || props.post?.post?.record?.reply?.parent?.uri?.split('/')[2],
+)
 
-if (authorDid) {
-    await bskyAgent.getProfile({ actor: authorDid }).then((profile) => {
-        replyTo.value = {
-            handle: profile.data.handle,
-            displayName: profile.data.displayName || profile.data.handle
-        }
-    }).catch((error) => {
-        console.log("Error fetching profile:", error)
-        replyTo.value = null; // Limpiamos en caso de error
+async function loadReplyAuthor() {
+  // 1. Si el timeline ya trae handle y displayName, lo usamos directo sin fetch
+  if (parentAuthor.value?.handle) {
+    replyTo.value = {
+      handle: parentAuthor.value.handle,
+      displayName: parentAuthor.value.displayName || parentAuthor.value.handle,
+    }
+    return
+  }
+
+  // 2. Fallback: si solo tenemos el DID, consultamos al BFF de Nitro
+  if (!parentDid.value) {
+    replyTo.value = null
+    return
+  }
+
+  try {
+    const profile = await $fetch<{ handle: string, displayName?: string }>('/api/profile', {
+      query: { actor: parentDid.value },
     })
+    replyTo.value = {
+      handle: profile.handle,
+      displayName: profile.displayName || profile.handle,
+    }
+  }
+  catch (error) {
+    console.error('Error fetching reply author profile:', error)
+    replyTo.value = null
+  }
 }
 
-// const isReply = ref(Boolean(props.replyTo))
-// const isThread = isReply && (props.replyTo?.parent?.author?.did == postAuthor?.did)
-
-// if (isThread) {
-//     isReply.value = false
-// }
+watch(
+  () => [parentAuthor.value?.handle, parentDid.value],
+  () => {
+    loadReplyAuthor()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
-    <div class="is-reply reason" v-if="replyTo?.handle">
-        <font-awesome :icon="['fas', 'reply']" />
-        Reply to <NuxtLink :to="{ name: 'profile-handle', params: { handle: replyTo?.handle } }">{{ replyTo?.displayName }}</NuxtLink>.
-    </div>
+  <div v-if="replyTo?.handle" class="is-reply reason">
+    <font-awesome :icon="['fas', 'reply']" class="post-icon" />
+    Reply to
+    <NuxtLink
+      :to="{ name: 'profile-handle', params: { handle: replyTo.handle } }"
+      @click.stop
+    >
+      {{ replyTo.displayName }}
+    </NuxtLink>.
+  </div>
 </template>
 
 <style scoped>
@@ -45,11 +75,11 @@ div.reason {
 }
 
 .post-icon {
-    margin-right: 0.25rem;
-    font-size: x-small;
+  margin-right: 0.25rem;
+  font-size: x-small;
 }
 
 .hidden {
-    display: none;
+  display: none;
 }
 </style>

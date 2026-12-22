@@ -1,34 +1,36 @@
 import { defineStore } from 'pinia'
-import type { AppBskyFeedGetFeed } from '@atproto/api'
-import { useNuxtApp } from '#app'
 
-export const useFeedStore = defineStore('feed', {
-  state: () => ({
-    posts: [] as AppBskyFeedGetFeed.Response['data']['feed'],
-    loading: false,
-  }),
+export const useFeedStore = defineStore('feed', () => {
+  const posts = ref<any[]>([])
+  const cursor = ref<string | undefined>(undefined)
+  const loading = ref(false)
+  const hasMore = ref(true)
 
-  actions: {
-    async fetchFeed() {
-      const { $agent } = useNuxtApp()
-      const sessionStore = useSessionStore()
-      const savedSessionData = sessionStore.getSession()
+  async function fetchFeed(reset = false) {
+    if (loading.value || (!hasMore.value && !reset)) return
 
-      if (savedSessionData)
-        await $agent.resumeSession(savedSessionData)
+    if (reset) {
+      posts.value = []
+      cursor.value = undefined
+      hasMore.value = true
+    }
 
-      this.loading = true
+    loading.value = true
+    try {
+      const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
+      const data = await $fetch<{ feed: any[]; cursor?: string }>('/api/timeline', {
+        headers,
+        query: cursor.value ? { cursor: cursor.value } : undefined,
+      })
 
-      try {
-        const result = await $agent.getTimeline({
-          limit: 50, // puedes ajustar
-        })
-        this.posts = result.data.feed
-      } catch (err) {
-        console.error('Error fetching feed:', err)
-      } finally {
-        this.loading = false
-      }
-    },
-  },
+      posts.value.push(...data.feed)
+      cursor.value = data.cursor
+      hasMore.value = Boolean(data.cursor)
+    }
+    finally {
+      loading.value = false
+    }
+  }
+
+  return { posts, cursor, loading, hasMore, fetchFeed }
 })

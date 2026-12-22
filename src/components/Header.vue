@@ -18,7 +18,7 @@ async function logout() {
 </script>
 
 <template>
-  <!-- <section class="section">
+  <section class="section">
     <div class="columns is-flex is-centered is-vcentered">
       <div class="column is-one-third">
         <div class="field">
@@ -41,7 +41,7 @@ async function logout() {
         </div>
       </div>
     </div>
-  </section> -->
+  </section>
 </template>
 
 <style scoped>

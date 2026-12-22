@@ -1,85 +1,117 @@
 <script setup lang="ts">
-import { useSessionStore } from '~/stores/session'
-import NotificationItem from './notifications/NotificationItem.vue';
+import NotificationItem from './notifications/NotificationItem.vue'
 
-const nuxtApp = useNuxtApp()
-const bskyAgent = nuxtApp.$agent
-const sessionStore = useSessionStore()
-
-const loading = ref(false)
-const notificationsData = ref<Array<any>>([])
-const cursor = ref<string | null>(null)
-const observer = ref<IntersectionObserver | null>(null)
-
-const savedSessionData = sessionStore.getSession()
-
-async function resumeSession() {
-  if (savedSessionData)
-    await bskyAgent.resumeSession(savedSessionData)
+interface NotificationsResponse {
+  notifications: Array<Record<string, any>>
+  cursor: string | null
 }
 
-async function fetchData(cursorValue?: string | null) {
-  loading.value = true
+const loadingMore = ref(false)
+const extraNotifications = ref<Array<Record<string, any>>>([])
+const pageCursor = ref<string | null>(null)
+const hasMore = ref(true)
+const endOfList = ref<HTMLElement | null>(null)
 
+let observer: IntersectionObserver | null = null
+
+const { data: initialData, pending, refresh } = await useAsyncData<NotificationsResponse>(
+  'notifications-initial',
+  () => {
+    const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
+    return $fetch<NotificationsResponse>('/api/notifications', {
+      headers,
+      query: { limit: 20 },
+    })
+  },
+  {
+    default: () => ({ notifications: [], cursor: null }),
+  },
+)
+
+const notificationsData = computed(() => [
+  ...(initialData.value?.notifications ?? []),
+  ...extraNotifications.value,
+])
+
+watch(
+  initialData,
+  (val) => {
+    extraNotifications.value = []
+    pageCursor.value = val?.cursor ?? null
+    hasMore.value = Boolean(val?.cursor)
+  },
+  { immediate: true },
+)
+
+async function fetchMore() {
+  if (pending.value || loadingMore.value || !hasMore.value || !pageCursor.value)
+    return
+
+  loadingMore.value = true
   try {
-    const options = { 
-      limit: 20, 
-      ...(cursorValue ? { cursor: cursorValue } : {}) 
-    }
+    const response = await $fetch<NotificationsResponse>('/api/notifications', {
+      query: {
+        limit: 20,
+        cursor: pageCursor.value,
+      },
+    })
 
-    const response = await useNotifications(options)
-    
-    if (response?.notifications) {
-      // Carga notificaciones reemplazando el valor inicial (null) si no hay datos, o concatenando si hay.
-      if (!cursorValue) {
-        notificationsData.value = response.notifications
-      } else {
-        notificationsData.value = [...notificationsData.value, ...response.notifications]
-      }
-    }
+    const items = response?.notifications ?? []
+    extraNotifications.value.push(...items)
 
-    // Manejo del cursor y observador. Limpia el cursor si no hay más datos, y desconecta.
     if (response?.cursor) {
-      cursor.value = response.cursor
-    } else {
-      cursor.value = null
-      if (observer.value) {
-        observer.value.disconnect()
-      }
+      pageCursor.value = response.cursor
+      hasMore.value = true
     }
-    
-  } catch (error) {
-    console.error("An error occurred!", error)
-  } finally {
-    loading.value = false
+    else {
+      pageCursor.value = null
+      hasMore.value = false
+      observer?.disconnect()
+    }
+  }
+  catch (error) {
+    console.error('Error fetching more notifications:', error)
+  }
+  finally {
+    loadingMore.value = false
   }
 }
 
-onBeforeMount(() => {
-  resumeSession()
-  fetchData()
+onMounted(() => {
+  if (!hasMore.value || !endOfList.value)
+    return
+
+  observer = new IntersectionObserver(
+    async (entries) => {
+      if (entries[0]?.isIntersecting && !pending.value && !loadingMore.value && hasMore.value) {
+        await fetchMore()
+      }
+    },
+    { rootMargin: '100px 0px' },
+  )
+
+  observer.observe(endOfList.value)
 })
 
-onMounted(() => {
-  // Infinite scroll, loads new posts when last one has been reached
-  observer.value = new IntersectionObserver(async (entries) => {
-  if (entries[0].isIntersecting && !loading.value)
-    fetchData(cursor.value)
-  }, {
-      rootMargin: '100px 0px',
-  })
-
-  observer.value.observe(document.querySelector('#endOfList')!)
+onBeforeUnmount(() => {
+  observer?.disconnect()
 })
 </script>
 
 <template>
-  <ul>
-    <NotificationItem v-for="notification in notificationsData" :value="notification" />
-  </ul>
+  <div>
+    <ul>
+      <NotificationItem
+        v-for="(notification, idx) in notificationsData"
+        :key="notification.uri || `${notification.author?.did}-${notification.indexedAt}-${idx}`"
+        :value="notification"
+      />
+    </ul>
 
-  <div id="endOfList" />
+    <div ref="endOfList" style="height: 1px;" />
+
+    <p v-if="pending || loadingMore" class="has-text-centered is-size-7 py-3">
+      Cargando notificaciones...
+    </p>
+  </div>
 </template>
-
-<style scoped>
-</style>

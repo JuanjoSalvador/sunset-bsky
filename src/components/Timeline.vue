@@ -1,33 +1,43 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { useFeedStore } from '~/stores/feed'
 import { storeToRefs } from 'pinia'
+import { useFeedStore } from '~/stores/feed'
 import Post from './post/Post.vue'
 
-const feedStore = useFeedStore()  // instanciamos el store
-const { posts, loading } = storeToRefs(feedStore)  // reactive refs del store
+const feedStore = useFeedStore()
+const { posts, loading, hasMore } = storeToRefs(feedStore)
 
-// Infinite scroll
-const observer = ref<IntersectionObserver | null>(null)
+const endOfList = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | null = null
 
-onBeforeMount(async () => await feedStore.fetchFeed())
+// Carga inicial (funciona en SSR y en cliente sin parpadeos)
+if (posts.value.length === 0) {
+  await useAsyncData('timeline-initial', () => feedStore.fetchFeed())
+}
 
 onMounted(() => {
-  // Configurar IntersectionObserver para infinite scroll
-  observer.value = new IntersectionObserver(async (entries) => {
-    if (entries[0].isIntersecting && !loading) {
-      await feedStore.fetchFeed()  // fetch de siguiente página
+  observer = new IntersectionObserver(async (entries) => {
+    if (entries[0]?.isIntersecting && !loading.value && hasMore.value) {
+      await feedStore.fetchFeed()
     }
   }, { rootMargin: '100px 0px' })
 
-  observer.value.observe(document.querySelector('#endOfList')!)
+  if (endOfList.value) {
+    observer.observe(endOfList.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
 })
 </script>
 
 <template>
   <ul>
-    <Post v-for="post in posts" :key="post.post.uri" :post="post" :agent="$agent" />
+    <Post v-for="post in posts" :key="post.post.uri" :post="post" />
   </ul>
 
-  <div id="endOfList" />
+  <div ref="endOfList" style="height: 1px;" />
+  <p v-if="loading" class="has-text-centered is-size-7 py-3">
+    Cargando más posts...
+  </p>
 </template>

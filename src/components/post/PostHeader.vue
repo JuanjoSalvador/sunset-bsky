@@ -4,39 +4,54 @@ const props = defineProps({
   // timestamp: String,
   post: Object,
 })
-const isRepost : boolean = Boolean(props.post?.reason?.["$type"] === 'app.bsky.feed.defs#reasonRepost');
+
+const isRepost = computed(
+  () => props.post?.reason?.['$type'] === 'app.bsky.feed.defs#reasonRepost',
+)
+
+const repostBy = computed(() => props.post?.reason?.by)
+const authorHandle = computed(() => props.author?.handle as string | undefined)
+const authorDisplayName = computed(() => props.author?.displayName as string | undefined)
+const authorAvatar = computed(() => props.author?.avatar as string | undefined)
 </script>
 
 <template>
   <div class="reason-container">
-    <div v-if="isRepost">
-        <font-awesome :icon="['fas', 'repeat']" class="post-icon" />
-        Reposted by <NuxtLink :to="{ name: 'profile-handle', params: { handle: post?.reason.by.handle } }" @click.stop>
-          {{ post?.reason.by.displayName }}
-        </NuxtLink>
+    <div v-if="isRepost && repostBy?.handle">
+      <font-awesome :icon="['fas', 'repeat']" class="post-icon" />
+      Reposted by
+      <NuxtLink
+        :to="{ name: 'profile-handle', params: { handle: repostBy.handle } }"
+        @click.stop
+      >
+        {{ repostBy.displayName || repostBy.handle }}
+      </NuxtLink>
     </div>
   </div>
 
   <div class="media">
     <div class="media-left">
-      <figure class="image is-48x48 ">
-        <img :src="author?.avatar" class="is-rounded" />
+      <figure class="image is-48x48">
+        <img
+          v-if="authorAvatar"
+          :src="authorAvatar"
+          :alt="authorDisplayName || authorHandle || 'Avatar'"
+          class="is-rounded"
+        >
       </figure>
     </div>
     <div class="media-content">
       <span class="subtitle is-5">
-        <span v-if="author?.displayName">
-          <NuxtLink :to="{ name: 'profile-handle', params: { handle: author.handle } }" @click.stop>
-            {{ author?.displayName }}
-          </NuxtLink>
-        </span>
-        <span v-else>
-          <NuxtLink :to="{ name: 'profile-handle', params: { handle: author?.handle } }" @click.stop>
-            {{ author?.handle }}
-          </NuxtLink>
-        </span>
-        <p class="small">
-            @{{ author?.handle }}
+        <NuxtLink
+          v-if="authorHandle"
+          :to="{ name: 'profile-handle', params: { handle: authorHandle } }"
+          @click.stop
+        >
+          {{ authorDisplayName || authorHandle }}
+        </NuxtLink>
+        <span v-else>{{ authorDisplayName || 'Usuario' }}</span>
+        <p v-if="authorHandle" class="small">
+          @{{ authorHandle }}
         </p>
       </span>
     </div>
@@ -61,9 +76,9 @@ div.reason a {
 }
 
 .post-icon {
-    margin-right: 0.3rem;
-    font-size: small;
-    color: rgb(3, 134, 69);
+  margin-right: 0.3rem;
+  font-size: small;
+  color: rgb(3, 134, 69);
 }
 
 span.handle {

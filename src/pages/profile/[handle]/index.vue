@@ -1,211 +1,284 @@
 <script setup lang="ts">
-import { useSessionStore } from '~/stores/session'
 import { useRichText } from '~/composables/useRichText'
 
-const nuxtApp = useNuxtApp()
-const bskyAgent = nuxtApp.$agent
-const sessionStore = useSessionStore()
 const route = useRoute()
+const toast = useToast()
+const { user } = useBlueskyAuth()
 
-const loading = ref(false)
-const cursor = ref<string | null>(null)
+const userHandle = computed(() => String(route.params.handle || ''))
+const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
+
+const loadingMore = ref(false)
+const followLoading = ref(false)
+const extraPosts = ref<Array<Record<string, any>>>([])
+const pageCursor = ref<string | null>(null)
 const endReached = ref(false)
-const observer = ref<IntersectionObserver | null>(null)
-const timelineData = ref<Array<any>>([])
+const followUri = ref<string | null>(null)
+const endOfList = ref<HTMLElement | null>(null)
 
-const userProfile = ref()
-const bioText = computed(() => userProfile.value?.data?.description || '')
-const { segments } = useRichText(bioText, bskyAgent)
+let observer: IntersectionObserver | null = null
 
-const savedSessionData = sessionStore.getSession()
-const userHandle = route.params.handle as string
-const followLabel = ref()
+const { data: profileData, pending: profilePending, error: profileError } = await useAsyncData(
+    () => `profile-${userHandle.value}`,
+    () => $fetch<{ profile: Record<string, any> }>('/api/profile', {
+        headers,
+        query: { actor: userHandle.value },
+    }),
+    { watch: [userHandle] },
+)
 
-followLabel.value = "Follow"
+const { data: initialFeedData, pending: feedPending } = await useAsyncData(
+    () => `profile-feed-${userHandle.value}`,
+    () => $fetch<{ feed: Array<Record<string, any>>, cursor: string | null }>('/api/profile/feed', {
+        headers,
+        query: { actor: userHandle.value, limit: 50 },
+    }),
+    { watch: [userHandle] },
+)
 
-async function resumeSession() {
-  if (savedSessionData)
-    await bskyAgent.resumeSession(savedSessionData)
+const userProfile = computed(() => profileData.value?.profile ?? null)
+const isOwnProfile = computed(() => Boolean(user.value?.did && userProfile.value?.did === user.value.did))
+const isFollowing = computed(() => Boolean(followUri.value))
+
+const bioText = computed(() => (userProfile.value?.description as string) || '')
+const { segments } = useRichText(bioText.value, userProfile.value?.descriptionFacets)
+
+function filterAuthorFeed(items: Array<Record<string, any>>) {
+    return items.filter(item => !item?.post?.record?.reply)
 }
 
-async function fetchProfile() {
-    userProfile.value = await bskyAgent.getProfile({ actor: userHandle })
-}
+const timelineData = computed(() => [
+    ...filterAuthorFeed(initialFeedData.value?.feed ?? []),
+    ...extraPosts.value,
+])
 
-function toggleFollowingUser() {
-    if (followLabel.value == "Follow") {
-        followLabel.value = "Unfollow"
-    } else {
-        followLabel.value = "Follow"
+watch(
+    [profileData, initialFeedData],
+    ([prof, feed]) => {
+        followUri.value = prof?.profile?.viewer?.following ?? null
+        extraPosts.value = []
+        pageCursor.value = feed?.cursor ?? null
+        endReached.value = !feed?.cursor
+    },
+    { immediate: true },
+)
+
+async function toggleFollowingUser() {
+    const targetDid = userProfile.value?.did as string | undefined
+    if (!targetDid || followLoading.value || isOwnProfile.value)
+        return
+
+    followLoading.value = true
+    try {
+        const res = await $fetch<{ following: boolean, uri: string | null }>('/api/profile/follow', {
+            method: 'POST',
+            body: {
+                subjectDid: targetDid,
+                followUri: followUri.value,
+            },
+        })
+        followUri.value = res.uri
+        toast.info({
+            title: res.following ? 'Following' : 'Unfollowed',
+            message: res.following
+                ? `You are now following @${userProfile.value?.handle}`
+                : `Unfollowed @${userProfile.value?.handle}`,
+        })
+    }
+    catch (error: any) {
+        toast.error({
+            title: 'Follow failed',
+            message: error?.data?.statusMessage || 'Could not update follow status.',
+        })
+    }
+    finally {
+        followLoading.value = false
     }
 }
 
-async function fetchData(cursorValue?: string | null) {
-  try {
-    loading.value = true
+async function fetchMore() {
+    if (feedPending.value || loadingMore.value || endReached.value || !pageCursor.value)
+        return
 
-    console.log("Updating data from Bsky")
+    loadingMore.value = true
+    try {
+        const response = await $fetch<{ feed: Array<Record<string, any>>, cursor: string | null }>('/api/profile/feed', {
+            query: {
+                actor: userHandle.value,
+                cursor: pageCursor.value,
+                limit: 50,
+            },
+        })
 
-    const response = cursorValue === null
-      ? await bskyAgent.getAuthorFeed({ actor: userHandle, limit: 50 })
-      : await bskyAgent.getAuthorFeed({ actor: userHandle, cursor: cursorValue, limit: 50 })
+        extraPosts.value.push(...filterAuthorFeed(response?.feed ?? []))
 
-    // Skip replies and reposts from current user
-    const filteredPosts = response.data.feed.filter(
-      post => !(post.post.record as any).reply
+        if (response?.cursor) {
+            pageCursor.value = response.cursor
+            endReached.value = false
+        }
+        else {
+            pageCursor.value = null
+            endReached.value = true
+            observer?.disconnect()
+        }
+    }
+    catch (error) {
+        console.error('Error fetching author feed:', error)
+    }
+    finally {
+        loadingMore.value = false
+    }
+}
+
+onMounted(() => {
+    if (endReached.value || !endOfList.value)
+        return
+
+    observer = new IntersectionObserver(
+        async (entries) => {
+            if (entries[0]?.isIntersecting && !loadingMore.value && !endReached.value) {
+                await fetchMore()
+            }
+        },
+        { rootMargin: '100px 0px' },
     )
 
-    timelineData.value = [...timelineData.value, ...filteredPosts]
+    observer.observe(endOfList.value)
+})
 
-    if (response.data.cursor) {
-      cursor.value = response.data.cursor
-      endReached.value = false // There's more data to load
-    } else {
-      endReached.value = true // We've reached the end
-      if (observer.value)
-        observer.value.unobserve(document.querySelector('#endOfList')!)
-    }
-  }
-
-  catch (error: unknown) {
-    if (error instanceof Error) {
-      console.error('Failed:', error.message)
-      if (error.message.includes('Authentication Required'))
-        sessionStore.clearSession()
-    }
-    else {
-      console.error('An unexpected error occurred:', error)
-    }
-  }
-
-  finally {
-    loading.value = false
-  }
-}
-
-onBeforeMount(() => {
-    resumeSession()
-    fetchProfile()
-    fetchData()
+onBeforeUnmount(() => {
+    observer?.disconnect()
 })
 </script>
 
 <template>
-      <div id="banner">
-        <img :src=userProfile?.data?.banner />
-    </div>
-    <div id="user-profile">
-        <figure class="image is-96x96 user-avatar">
-            <img :src="userProfile?.data?.avatar" />
-        </figure>
-        <div class="columns">
-            <div class="column">
-                <p class="title is-4">
-                    <span>
-                        {{ userProfile?.data?.displayName }}
-                    </span>
-                
-                </p>
-                <p class="subtitle is-6">
-                    <span>
-                        @{{ userProfile?.data?.handle }}
-                    </span>
-                </p>
-            </div>
-            <div class="column">
-                <div class="field is-grouped is-grouped-right">
-                    <button class="button">
-                        <font-awesome :icon="['fas', 'share-nodes']" />
-                    </button>
-                    <button 
-                        class="button" 
-                        :class="{ 'is-danger': followLabel == 'Unfollow' }" 
-                        @click="toggleFollowingUser()"
-                        v-if="userProfile?.data?.handle != 'jsalvador.me'"
-                    >
-                        {{ followLabel }}
-                    </button>
-                    <button class="button" v-if="userProfile?.data?.handle == 'jsalvador.me'">
-                        Edit profile
-                    </button>
-                </div>
-            </div>
+    <div>
+        <p v-if="profilePending && !userProfile" class="has-text-centered py-5">
+            Cargando perfil...
+        </p>
+
+        <div v-else-if="profileError" class="notification is-danger is-light">
+            {{ profileError.message }}
         </div>
 
-        <div class="bio-container mb-4" style="white-space: pre-wrap;">
-            <template v-for="(segment, i) in segments" :key="i">
-                <NuxtLink v-if="segment.isMention()" :to="`/profile/${segment.mention?.did}`">
-                    {{ segment.text }}
-                </NuxtLink>
+        <template v-else-if="userProfile">
+            <div class="post-header">
+                <button class="button is-text">
+                    <span class="icon is-small">
+                        <font-awesome :icon="['fa', 'arrow-left']" class="list-icon" />
+                    </span>
+                    <span>Back</span>
+                </button>
+            </div>
+            <br/>
+            <div id="banner">
+                <img v-if="userProfile.banner" :src="userProfile.banner" :alt="`${userProfile.handle} banner`">
+            </div>
 
-                <NuxtLink v-else-if="segment.isTag()" :to="`/hashtag/${segment.tag?.tag}`">
-                    {{ segment.text }}
-                </NuxtLink>
+            <div id="user-profile">
+                <figure class="image is-96x96 user-avatar">
+                    <img v-if="userProfile.avatar" :src="userProfile.avatar"
+                        :alt="userProfile.displayName || userProfile.handle">
+                </figure>
 
-                <a v-else-if="segment.isLink()" :href="segment.link?.uri" target="_blank" rel="nofollow">
-                    {{ segment.text }}
-                </a>
-
-                <span v-else>{{ segment.text }}</span>
-            </template>
-        </div>
-        
-        <hr/>
-
-        <div class="columns">
-            <div class="column">
-                <div class="level">
-                    <div class="level-item has-text-centered">
-                        <div>
-                            <p class="heading">Following</p>
-                            <p class="subtitle">
-                                {{ userProfile?.data?.followsCount }}
-                            </p>
-                        </div>
+                <div class="columns">
+                    <div class="column">
+                        <p class="title is-4">
+                            <span>{{ userProfile.displayName || userProfile.handle }}</span>
+                        </p>
+                        <p class="subtitle is-6">
+                            <span>@{{ userProfile.handle }}</span>
+                        </p>
                     </div>
 
-                    <div class="level-item has-text-centered">
-                        <div>
-                            <p class="heading">Followers</p>
-                            <p class="subtitle">
-                                {{ userProfile?.data?.followersCount }}
-                            </p>
+                    <div class="column">
+                        <div class="field is-grouped is-grouped-right">
+                            <button type="button" class="button">
+                                <font-awesome :icon="['fas', 'share-nodes']" />
+                            </button>
+                            <button v-if="!isOwnProfile" type="button" class="button"
+                                :class="{ 'is-danger': isFollowing }" :disabled="followLoading"
+                                @click="toggleFollowingUser">
+                                {{ isFollowing ? 'Unfollow' : 'Follow' }}
+                            </button>
+                            <button v-else type="button" class="button">
+                                Edit profile
+                            </button>
                         </div>
                     </div>
+                </div>
 
-                    <div class="level-item has-text-centered">
-                        <div>
-                            <p class="heading">Posts</p>
-                            <p class="subtitle">
-                                {{ userProfile?.data?.postsCount }}
-                            </p>
+                <div class="bio-container mb-4" style="white-space: pre-wrap;">
+                    <template v-for="(segment, i) in segments" :key="i">
+                        <NuxtLink v-if="segment.isMention()"
+                            :to="{ name: 'profile-handle', params: { handle: segment.mention?.did } }">
+                            {{ segment.text }}
+                        </NuxtLink>
+                        <NuxtLink v-else-if="segment.isTag()" :to="`/hashtag/${segment.tag?.tag}`">
+                            {{ segment.text }}
+                        </NuxtLink>
+                        <a v-else-if="segment.isLink()" :href="segment.link?.uri" target="_blank"
+                            rel="noopener noreferrer nofollow">
+                            {{ segment.text }}
+                        </a>
+                        <span v-else>{{ segment.text }}</span>
+                    </template>
+                </div>
+
+                <hr>
+
+                <div class="columns">
+                    <div class="column">
+                        <div class="level">
+                            <div class="level-item has-text-centered">
+                                <div>
+                                    <p class="heading">Following</p>
+                                    <p class="subtitle">{{ userProfile.followsCount ?? 0 }}</p>
+                                </div>
+                            </div>
+                            <div class="level-item has-text-centered">
+                                <div>
+                                    <p class="heading">Followers</p>
+                                    <p class="subtitle">{{ userProfile.followersCount ?? 0 }}</p>
+                                </div>
+                            </div>
+                            <div class="level-item has-text-centered">
+                                <div>
+                                    <p class="heading">Posts</p>
+                                    <p class="subtitle">{{ userProfile.postsCount ?? 0 }}</p>
+                                </div>
+                            </div>
                         </div>
-                    </div>                        
+                    </div>
                 </div>
             </div>
-        </div>
-    </div>
-  
-    <ul>
-        <Post v-for="post in timelineData" :key="post.post.record.cid" :post="post" :agent="bskyAgent" />
-    </ul>
 
-    <div id="endOfList" />
+            <ul>
+                <Post v-for="item in timelineData" :key="item.post?.cid || item.post?.uri" :post="item" />
+            </ul>
+
+            <div ref="endOfList" style="height: 1px;" />
+
+            <p v-if="feedPending || loadingMore" class="has-text-centered is-size-7 py-3">
+                Cargando publicaciones...
+            </p>
+        </template>
+    </div>
 </template>
 
 <style scoped>
-  figure.user-avatar {
-      margin-bottom: 1rem;
-  }
+figure.user-avatar {
+    margin-bottom: 1rem;
+}
 
-  #user-profile {
-      position: relative;
-      top: -3rem;
-      margin-left: 1rem;
-  }
+#user-profile {
+    position: relative;
+    top: -3rem;
+    margin-left: 1rem;
+}
 
-  #user-profile figure img {
-      border: 0.2rem solid white;
-      border-radius: 10%;
-  }
+#user-profile figure img {
+    border: 0.2rem solid white;
+    border-radius: 10%;
+}
 </style>
