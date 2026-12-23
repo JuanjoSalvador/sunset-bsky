@@ -1,14 +1,66 @@
 <script setup lang="ts">
+import { useAtUri } from '~/composables/atUri'
+
 const props = defineProps({
-    value: Object
+  value: {
+    type: Object as () => Record<string, any>,
+    required: true,
+  },
 })
 
-const nuxtApp = useNuxtApp()
-const bskyAgent = nuxtApp.$agent
-const currentPost = ref()
+const router = useRouter()
 
-const likeUri = ref(props.value?.post?.viewer?.like)
-const repostUri = ref(props.value?.post?.viewer?.repost)
+const likeUri = ref<string | null>(props.value?.post?.viewer?.like ?? props.value?.viewer?.like ?? null)
+const repostUri = ref<string | null>(props.value?.post?.viewer?.repost ?? props.value?.viewer?.repost ?? null)
+
+const reason = computed(() => props.value?.reason as string | undefined)
+const authorHandle = computed(() => props.value?.author?.handle as string | undefined)
+const authorDisplayName = computed(() => props.value?.author?.displayName || authorHandle.value)
+
+const subjectPost = computed(() => props.value?.subjectPost ?? null)
+const currentPostText = computed(() => subjectPost.value?.record?.text as string | undefined)
+
+const postRouteLocation = computed(() => {
+  if (reason.value === 'reply') {
+    const uriParts = useAtUri(props.value?.uri)
+    const handle = authorHandle.value || uriParts?.did
+    if (!handle || !uriParts?.rkey)
+      return null
+
+    return {
+      name: 'profile-handle-post-rkey',
+      params: { handle, rkey: uriParts.rkey },
+    }
+  }
+
+  if (reason.value === 'like' || reason.value === 'repost') {
+    const uriParts = useAtUri(props.value?.reasonSubject)
+    const handle = subjectPost.value?.author?.handle || uriParts?.did
+    if (!handle || !uriParts?.rkey)
+      return null
+
+    return {
+      name: 'profile-handle-post-rkey',
+      params: { handle, rkey: uriParts.rkey },
+    }
+  }
+
+  return null
+})
+
+function openNotificationTarget() {
+  if (postRouteLocation.value) {
+    router.push(postRouteLocation.value)
+    return
+  }
+
+  if (reason.value === 'follow' && authorHandle.value) {
+    router.push({
+      name: 'profile-handle',
+      params: { handle: authorHandle.value },
+    })
+  }
+}
 
 function handleLikeToggled(newLikeUri: string | null) {
   likeUri.value = newLikeUri
@@ -17,138 +69,176 @@ function handleLikeToggled(newLikeUri: string | null) {
 function handleRepostToggled(newRepostUri: string | null) {
   repostUri.value = newRepostUri
 }
-
-if (props.value?.reason == 'like' || props.value?.reason == 'repost') {
-    const currentPostUri = computed(() => props.value?.reasonSubject)
-    currentPost.value = await bskyAgent.getPosts({
-        "uris": [currentPostUri.value]
-    })
-}
 </script>
 
 <template>
-    <div v-if="value?.reason == 'follow'">
-        <div class="media">
-            <div class="media-left">
-                <figure class="image is-32x32 ">
-                    <img :src="value?.author?.avatar" class="is-rounded" />
-                </figure>
-            </div>
-            <div class="media-content">
-                <p class="subtitle is-6">
-                    <strong>
-                        <span v-if="value?.author?.displayName">
-                            <a :href="'profile/' + value?.author?.handle">{{ value?.author?.displayName }}</a>
-                        </span>
-                        <span v-else>
-                            <a :href="'profile/' + value?.author?.handle">{{ value?.author?.handle }}</a>
-                        </span>
-                        is following you!
-                    </strong>
-                </p>
-            </div>
+  <li
+    class="notification-item"
+    :class="{ 'is-clickable': Boolean(postRouteLocation || (reason === 'follow' && authorHandle)) }"
+    @click="openNotificationTarget"
+  >
+    <div v-if="reason === 'follow'">
+      <div class="media">
+        <div class="media-left">
+          <figure class="image is-32x32">
+            <img
+              v-if="value?.author?.avatar"
+              :src="value.author.avatar"
+              :alt="authorDisplayName || 'Avatar'"
+              class="is-rounded"
+            >
+          </figure>
         </div>
-        <hr/>
-    </div>
-    <div v-if="value?.reason == 'like'">
-        <div class="media like">
-            <div class="media-left">
-                <figure class="image is-32x32 ">
-                    <img :src="value?.author?.avatar" class="is-rounded" />
-                </figure>
-            </div>
-            <div class="media-content">
-                <p class="subtitle is-6">
-                    <strong>
-                        <span class="like-icon">
-                            <font-awesome :icon="['fas', 'heart']" class="text-red" />
-                        </span>
-                        <span v-if="value?.author?.displayName">
-                            <a :href="'profile/' + value?.author?.handle">{{ value?.author?.displayName }}</a>
-                        </span>
-                        <span v-else>
-                            <a :href="'profile/' + value?.author?.handle">{{ value?.author?.handle }}</a>
-                        </span>
-                        liked your post!
-                    </strong>
-                </p>
-                <div class="notification-post has-text-grey">
-                    {{ currentPost.data.posts[0]?.record?.text }}
-                </div>
-            </div>
+        <div class="media-content">
+          <p class="subtitle is-6">
+            <strong>
+              <span class="notification-icon follow-icon">
+                <font-awesome :icon="['fas', 'user-plus']" class="text-red" />
+              </span>
+              <NuxtLink
+                v-if="authorHandle"
+                :to="{ name: 'profile-handle', params: { handle: authorHandle } }"
+                @click.stop
+              >
+                {{ authorDisplayName }}
+              </NuxtLink>
+              is following you!
+            </strong>
+          </p>
         </div>
-        <hr/>
+      </div>
+      <hr>
     </div>
-    <div v-if="value?.reason == 'repost'">
-        <div class="media">
-            <div class="media-left">
-                <figure class="image is-32x32 ">
-                    <img :src="value?.author?.avatar" class="is-rounded" />
-                </figure>
-            </div>
-            <div class="media-content">
-                <p class="subtitle is-6">
-                    <strong>
-                        <span class="repost-icon">
-                            <font-awesome :icon="['fas', 'repeat']" class="text-green" />
-                        </span>
-                        <span v-if="value?.author?.displayName">
-                            <a :href="'profile/' + value?.author?.handle">{{ value?.author?.displayName }}</a>
-                        </span>
-                        <span v-else>
-                            <a :href="'profile/' + value?.author?.handle">{{ value?.author?.handle }}</a>
-                        </span>
-                        reposted your post!
-                    </strong>
-                </p>
-                <div class="notification-post">
-                    {{ currentPost.data.posts[0].record.text }}
-                </div>
-            </div>
-        </div>
-        <hr/>
-    </div>
-    <div v-if="value?.reason == 'reply'">
-        <PostHeader :author="value?.author"  :post="value" :timestamp="value?.record.createdAt" />
-        <PostText :text="value?.record?.text" :agent="bskyAgent" />
 
-        <div v-if="value?.embed?.images" align="center">
-            <figure v-for="image in value?.embed?.images" :key="image.thumb" class="image">
-                <a :href="image.thumb">
-                    <img :src="image.thumb" :alt="image.alt">
-                </a>
-            </figure>
+    <div v-else-if="reason === 'like'">
+      <div class="media like-content">
+        <div class="media-left">
+          <figure class="image is-32x32">
+            <img
+              v-if="value?.author?.avatar"
+              :src="value.author.avatar"
+              :alt="authorDisplayName || 'Avatar'"
+              class="is-rounded"
+            >
+          </figure>
         </div>
-
-        <PostActions
-            :post="value"
-            :post-cid="value?.cid"
-            :post-uri="value?.uri"
-            :like-uri="likeUri"
-            :repost-uri="repostUri"
-            :agent="bskyAgent"
-            @likeToggled="handleLikeToggled"
-            @repostToggled="handleRepostToggled"
-        />
-        <hr/>
+        <div class="media-content">
+          <p class="subtitle is-6">
+            <strong>
+              <span class="notification-icon like-icon">
+                <font-awesome :icon="['fas', 'heart']" class="text-red" />
+              </span>
+              <NuxtLink
+                v-if="authorHandle"
+                :to="{ name: 'profile-handle', params: { handle: authorHandle } }"
+                @click.stop
+              >
+                {{ authorDisplayName }}
+              </NuxtLink>
+              liked your post!
+            </strong>
+          </p>
+          <div v-if="currentPostText" class="notification-post has-text-grey">
+            {{ currentPostText }}
+          </div>
+        </div>
+      </div>
+      <hr>
     </div>
+
+    <div v-else-if="reason === 'repost'">
+      <div class="media repost-content">
+        <div class="media-left">
+          <figure class="image is-32x32">
+            <img
+              v-if="value?.author?.avatar"
+              :src="value.author.avatar"
+              :alt="authorDisplayName || 'Avatar'"
+              class="is-rounded"
+            >
+          </figure>
+        </div>
+        <div class="media-content">
+          <p class="subtitle is-6">
+            <strong>
+              <span class="notification-icon repost-icon">
+                <font-awesome :icon="['fas', 'repeat']" class="text-green" />
+              </span>
+              <NuxtLink
+                v-if="authorHandle"
+                :to="{ name: 'profile-handle', params: { handle: authorHandle } }"
+                @click.stop
+              >
+                {{ authorDisplayName }}
+              </NuxtLink>
+              reposted your post!
+            </strong>
+          </p>
+          <div v-if="currentPostText" class="notification-post has-text-grey">
+            {{ currentPostText }}
+          </div>
+        </div>
+      </div>
+      <hr>
+    </div>
+
+    <div v-else-if="reason === 'reply'">
+      <PostHeader
+        :author="value?.author"
+        :post="value"
+        :timestamp="value?.record?.createdAt"
+      />
+      <PostText
+        :text="value?.record?.text || ''"
+        :facets="value?.record?.facets"
+      />
+
+      <div v-if="value?.embed?.images" align="center" @click.stop>
+        <figure v-for="image in value.embed.images" :key="image.thumb" class="image">
+          <a :href="image.thumb" target="_blank" rel="noopener noreferrer">
+            <img :src="image.thumb" :alt="image.alt || ''">
+          </a>
+        </figure>
+      </div>
+
+      <PostActions
+        :post="value"
+        :post-cid="value?.cid"
+        :post-uri="value?.uri"
+        :like-uri="likeUri ?? undefined"
+        :repost-uri="repostUri ?? undefined"
+        @likeToggled="handleLikeToggled"
+        @repostToggled="handleRepostToggled"
+      />
+      <hr>
+    </div>
+  </li>
 </template>
 
 <style scoped>
+.notification-item.is-clickable {
+  cursor: pointer;
+}
+
 div.notification-post {
-    margin-left: 0.25rem;
+  margin-left: 0.25rem;
 }
-.like {
-    font-size: smaller;
+
+.like-content,
+.repost-content {
+  font-size: smaller;
 }
+
+.notification-icon {
+  margin-right: 0.5em;
+  font-size: medium;
+}
+
 .like-icon {
-    margin-right: 0.5em;
-    color: brown;
-    font-size: medium;
+  color: brown;
 }
+
 .repost-icon {
-    margin-right: 0.5em;
-    color: rgb(3, 134, 69);
-    font-size: medium;
+  color: rgb(3, 134, 69);
 }
 </style>

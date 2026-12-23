@@ -1,8 +1,5 @@
 <!-- eslint-disable no-console -->
 <script setup lang="ts">
-import { ref, watchEffect } from 'vue'
-import { useSessionStore } from '@/stores/session'
-
 const props = defineProps({
   postCid: {
     type: String,
@@ -20,71 +17,135 @@ const props = defineProps({
   },
 })
 
-const emits = defineEmits(['likeToggled', 'repostToggled'])
+const emits = defineEmits(['likeToggled', 'repostToggled', 'replyClicked'])
 
-const sessionStore = useSessionStore()
-const nuxtApp = useNuxtApp()
-const bskyAgent = nuxtApp.$agent
+const toast = useToast()
+const { user } = useBlueskyAuth()
 
 const localLikeUri = ref<string | null | undefined>(props.likeUri)
 const localRepostUri = ref<string | null | undefined>(props.repostUri || null)
 const isLiked = ref(!!props.likeUri)
 const isReposted = ref(!!props.repostUri)
+const isLiking = ref(false)
+const isReposting = ref(false)
 
-watchEffect(() => {
-  if (sessionStore.isSessionLoaded)
-    bskyAgent.resumeSession(sessionStore.session)
-})
+watch(
+  () => props.likeUri,
+  (val) => {
+    localLikeUri.value = val
+    isLiked.value = Boolean(val)
+  },
+)
+
+watch(
+  () => props.repostUri,
+  (val) => {
+    localRepostUri.value = val || null
+    isReposted.value = Boolean(val)
+  },
+)
 
 async function toggleLike() {
-  if (!sessionStore.session)
+  if (!user.value || isLiking.value)
     return
 
-  if (isLiked.value && localLikeUri.value) {
-    await bskyAgent.deleteLike(localLikeUri.value)
-    console.log('Successfully deleted like.')
-    localLikeUri.value = null
-    isLiked.value = false
-    emits('likeToggled', null)
-  }
-  else {
-    const response = await bskyAgent.like(props.postUri, props.postCid)
-    if (response && response.uri) {
-      console.log('Successfully liked post.')
-      localLikeUri.value = response.uri
-      emits('likeToggled', response.uri)
-      isLiked.value = true
-    }
-    else {
-      console.error('Failed to retrieve the likeUri from the response.')
+  isLiking.value = true
+  try {
+    if (isLiked.value && localLikeUri.value) {
+      await $fetch('/api/post/like', {
+        method: 'POST',
+        body: {
+          uri: props.postUri,
+          cid: props.postCid,
+          likeUri: localLikeUri.value,
+        },
+      })
+      toast.info({ title: 'Like removed', message: 'Like removed successfully' })
+      localLikeUri.value = null
+      isLiked.value = false
       emits('likeToggled', null)
     }
+    else {
+      const response = await $fetch<{ liked: boolean, uri: string | null }>('/api/post/like', {
+        method: 'POST',
+        body: {
+          uri: props.postUri,
+          cid: props.postCid,
+        },
+      })
+      if (response && response.uri) {
+        localLikeUri.value = response.uri
+        emits('likeToggled', response.uri)
+        isLiked.value = true
+      }
+      else {
+        toast.error({ title: 'Like failed', message: 'Something went wrong while liking this post.' })
+        emits('likeToggled', null)
+      }
+    }
+  }
+  catch (error: any) {
+    console.error('Like error:', error)
+    toast.error({
+      title: 'Like failed',
+      message: error?.data?.statusMessage || 'Something went wrong while liking this post.',
+    })
+  }
+  finally {
+    isLiking.value = false
   }
 }
 
 async function toggleRepost() {
-  if (!sessionStore.session)
+  if (!user.value || isReposting.value)
     return
 
-  if (isReposted.value && localRepostUri.value) {
-    await bskyAgent.deleteRepost(localRepostUri.value)
-    console.log('Successfully deleted repost.')
-    localRepostUri.value = null
-    isReposted.value = false
-    emits('repostToggled', null)
-  }
-  else {
-    const response = await bskyAgent.repost(props.postUri, props.postCid)
-    if (response && response.uri) {
-      console.log('Successfully reposted post.')
-      localRepostUri.value = response.uri
-      emits('repostToggled', response.uri)
-      isReposted.value = true
-    }
-    else {
-      console.error('Repost response does not contain the expected structure.')
+  isReposting.value = true
+  try {
+    if (isReposted.value && localRepostUri.value) {
+      await $fetch('/api/post/repost', {
+        method: 'POST',
+        body: {
+          uri: props.postUri,
+          cid: props.postCid,
+          repostUri: localRepostUri.value,
+        },
+      })
+      toast.success({ title: 'Success!', message: 'Successfully deleted repost.' })
+      localRepostUri.value = null
+      isReposted.value = false
       emits('repostToggled', null)
     }
+    else {
+      const response = await $fetch<{ reposted: boolean, uri: string | null }>('/api/post/repost', {
+        method: 'POST',
+        body: {
+          uri: props.postUri,
+          cid: props.postCid,
+        },
+      })
+      if (response && response.uri) {
+        toast.success({ title: 'Success!', message: 'Successfully reposted post.' })
+        localRepostUri.value = response.uri
+        emits('repostToggled', response.uri)
+        isReposted.value = true
+      }
+      else {
+        toast.error({ title: 'Repost failed', message: 'Something went wrong while reposting this post.' })
+        console.error('Repost response does not contain the expected structure.')
+        emits('repostToggled', null)
+      }
+    }
+  }
+  catch (error: any) {
+    console.error('Repost error:', error)
+    toast.error({
+      title: 'Repost failed',
+      message: error?.data?.statusMessage || 'Something went wrong while reposting this post.',
+    })
+  }
+  finally {
+    isReposting.value = false
   }
 }
 </script>
@@ -93,20 +154,31 @@ async function toggleRepost() {
   <div class="columns is-centered action-buttons is-mobile">
     <div class="column has-text-centered">
       <div>
-        <button class="button">
+        <button type="button" class="button" @click.stop="emits('replyClicked')">
           <font-awesome :icon="['far', 'comment']" />
         </button>
       </div>
     </div>
     <div class="column has-text-centered">
-      <button class="button" :class="{ 'text-green': isReposted }" @click="toggleRepost">
-        <font-awesome :icon="['fas', 'repeat']" />
+      <button
+        type="button"
+        class="button"
+        :disabled="isReposting"
+        @click.stop="toggleRepost"
+      >
+        <font-awesome v-if="!isReposted" :icon="['fas', 'repeat']" />
+        <font-awesome v-if="isReposted" :icon="['fas', 'repeat']" class="text-green" />
       </button>
     </div>
     <div class="column has-text-centered">
-      <button class="button"  @click="toggleLike">
-        <font-awesome :icon="['far', 'heart']" v-if="!isLiked" />
-        <font-awesome :icon="['fas', 'heart']" class="text-red" v-if="isLiked" />
+      <button
+        type="button"
+        class="button"
+        :disabled="isLiking"
+        @click.stop="toggleLike"
+      >
+        <font-awesome v-if="!isLiked" :icon="['far', 'heart']" />
+        <font-awesome v-if="isLiked" :icon="['fas', 'heart']" class="text-red" />
       </button>
     </div>
   </div>
@@ -118,7 +190,7 @@ async function toggleRepost() {
 }
 
 .text-red {
-  color:brown;
+  color: brown;
 }
 
 .button {

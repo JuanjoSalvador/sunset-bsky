@@ -2,6 +2,9 @@
   "name": "nuxt-app",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
@@ -10,27 +13,33 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@atproto/api": "^0.13.12",
-    "@atproto/oauth-client-browser": "^0.3.0",
+    "@atproto/api": "^0.13.6",
+    "@atproto/oauth-client-browser": "^0.6.1",
+    "@atproto/oauth-client-node": "^0.6.1",
+    "@bsky/jetstream": "^1.0.0",
     "@nuxtjs/google-fonts": "^3.2.0",
-    "@pinia/nuxt": "^0.5.5",
-    "@vesp/nuxt-fontawesome": "^1.1.0",
+    "@pinia/nuxt": "^1.0.4",
+    "@vesp/nuxt-fontawesome": "^2.0.0",
     "add": "^2.0.6",
     "bulma": "^1.0.4",
-    "markdown-it": "^14.1.0",
+    "izitoast": "^1.4.0",
+    "markdown-it": "^15.2.0",
     "module": "^2.0.0",
-    "nuxi": "^3.15.0",
-    "nuxt": "^3.13.2",
-    "nuxt-twemoji": "^3.6.2",
-    "pinia": "^2.2.4",
-    "vue": "latest",
-    "vue-router": "latest"
+    "nuxt": "^4.4.8",
+    "nuxt-toast": "^1.4.0",
+    "nuxt-twemoji": "^4.0.6",
+    "pinia": "^4.1.1",
+    "vue": "^3.5.27",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
-    "@fortawesome/free-brands-svg-icons": "^6.6.0",
-    "@fortawesome/free-regular-svg-icons": "^6.6.0",
-    "@fortawesome/free-solid-svg-icons": "^6.6.0",
+    "@fortawesome/free-brands-svg-icons": "^7.0.0",
+    "@fortawesome/free-regular-svg-icons": "^7.0.0",
+    "@fortawesome/free-solid-svg-icons": "^7.0.0",
     "@types/add": "^2",
     "@types/markdown-it": "^14"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }
