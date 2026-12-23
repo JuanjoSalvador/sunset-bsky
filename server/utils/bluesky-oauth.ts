@@ -62,10 +62,14 @@ export function getBlueskyOAuthClient(origin: string) {
     )
   }
   else {
-    clientPromise = NodeOAuthClient.fromClientId({
-      clientId: `${baseUrl}/client-metadata.json`,
-      ...stores,
-    })
+    clientPromise = fetch(`${baseUrl}/client-metadata.json`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Failed to load OAuth client metadata: ${response.status}`)
+        }
+        return response.json()
+      })
+      .then((clientMetadata) => new NodeOAuthClient({ clientMetadata, ...stores }))
   }
 
   return clientPromise

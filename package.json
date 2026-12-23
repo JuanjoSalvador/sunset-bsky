@@ -13,9 +13,10 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@atproto/api": "^0.34.2",
+    "@atproto/api": "^0.13.6",
     "@atproto/oauth-client-browser": "^0.6.1",
     "@atproto/oauth-client-node": "^0.6.1",
+    "@bsky/jetstream": "^1.0.0",
     "@nuxtjs/google-fonts": "^3.2.0",
     "@pinia/nuxt": "^1.0.4",
     "@vesp/nuxt-fontawesome": "^2.0.0",

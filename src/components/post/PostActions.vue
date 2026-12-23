@@ -17,7 +17,7 @@ const props = defineProps({
   },
 })
 
-const emits = defineEmits(['likeToggled', 'repostToggled'])
+const emits = defineEmits(['likeToggled', 'repostToggled', 'replyClicked'])
 
 const toast = useToast()
 const { user } = useBlueskyAuth()
@@ -154,7 +154,7 @@ async function toggleRepost() {
   <div class="columns is-centered action-buttons is-mobile">
     <div class="column has-text-centered">
       <div>
-        <button type="button" class="button is-ghost">
+        <button type="button" class="button" @click.stop="emits('replyClicked')">
           <font-awesome :icon="['far', 'comment']" />
         </button>
       </div>
@@ -162,7 +162,7 @@ async function toggleRepost() {
     <div class="column has-text-centered">
       <button
         type="button"
-        class="button is-ghost"
+        class="button"
         :disabled="isReposting"
         @click.stop="toggleRepost"
       >
@@ -173,7 +173,7 @@ async function toggleRepost() {
     <div class="column has-text-centered">
       <button
         type="button"
-        class="button is-ghost"
+        class="button"
         :disabled="isLiking"
         @click.stop="toggleLike"
       >

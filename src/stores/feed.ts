@@ -6,6 +6,12 @@ export const useFeedStore = defineStore('feed', () => {
   const loading = ref(false)
   const hasMore = ref(true)
 
+  function reset() {
+    posts.value = []
+    cursor.value = undefined
+    hasMore.value = true
+  }
+
   async function fetchFeed(reset = false) {
     if (loading.value || (!hasMore.value && !reset)) return
 

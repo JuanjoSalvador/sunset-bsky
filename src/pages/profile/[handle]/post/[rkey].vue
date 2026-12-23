@@ -8,7 +8,7 @@ const rkey = computed(() => String(route.params.rkey || ''))
 
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
 
-const { data: threadData, pending, error } = await useAsyncData(
+const { data: threadData, pending, error, refresh } = await useAsyncData(
   () => `thread-${handle.value}-${rkey.value}`,
   () => $fetch<{
     uri: string
@@ -26,6 +26,10 @@ const { data: threadData, pending, error } = await useAsyncData(
     watch: [handle, rkey],
   },
 )
+
+async function handleReplied() {
+  await refresh()
+}
 
 const parent = computed(() => threadData.value?.parent ?? null)
 const currentPost = computed(() => threadData.value?.post ?? null)
@@ -173,6 +177,10 @@ function goBack() {
         @likeToggled="handleLikeToggled"
         @repostToggled="handleRepostToggled"
       />
+    </div>
+
+    <div v-if="currentPost">
+        <PostReplyComposer :parent-post="currentPost" @replied="handleReplied" />
     </div>
 
     <div v-if="replies.length > 0" class="reply">

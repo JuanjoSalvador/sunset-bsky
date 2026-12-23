@@ -32,7 +32,7 @@ export default defineNuxtConfig({
   ],
   fontawesome: {
     icons: {
-      solid: ['repeat', 'heart', 'bell', 'right-from-bracket', 'house', 'reply', 'book-open', 'share-nodes', 'user-plus', 'arrow-left'],
+      solid: ['repeat', 'heart', 'bell', 'right-from-bracket', 'house', 'reply', 'book-open', 'share-nodes', 'user-plus', 'arrow-left', 'circle-user'],
       regular: ['comment', 'heart'],
       brands: ['github', 'bluesky']
     }

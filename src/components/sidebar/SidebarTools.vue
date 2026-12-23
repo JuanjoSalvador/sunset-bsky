@@ -1,23 +1,12 @@
 <script setup lang="ts">
 const { user } = useBlueskyAuth()
-const route = useRoute()
 const toast = useToast()
 
-const currentPage = ref('')
 const newPost = ref('')
 const isPosting = ref(false)
 
 // El perfil ya viene de /api/me (cargado en layouts/default.vue)
 const profile = computed(() => user.value?.profile ?? null)
-
-watch(() => route.name, () => {
-  const titles: Record<string, string> = {
-    notifications: 'Notificaciones',
-    'profile-handle': 'Perfil',
-    index: 'Inicio',
-  }
-  currentPage.value = titles[route.name as string] || 'Sunset'
-}, { immediate: true })
 
 async function post() {
   const text = newPost.value.trim()
@@ -46,12 +35,6 @@ async function post() {
 
 <template>
   <div class="sidebar">
-    <div class="page-title">
-      <h1 class="title is-3">
-        {{ currentPage }}
-      </h1>
-    </div>
-
     <NuxtLink
       v-if="profile"
       :to="{
@@ -107,7 +90,7 @@ async function post() {
 <style scoped>
 .sidebar {
   position: sticky;
-  top: 1rem;
+  top: 4rem;
 }
 
 #user-profile {
