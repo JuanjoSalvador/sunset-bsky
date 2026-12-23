@@ -19,6 +19,7 @@
     "@bsky/jetstream": "^1.0.0",
     "@nuxtjs/google-fonts": "^3.2.0",
     "@pinia/nuxt": "^1.0.4",
+    "@upstash/redis": "^1.41.1",
     "@vesp/nuxt-fontawesome": "^2.0.0",
     "add": "^2.0.6",
     "bulma": "^1.0.4",
